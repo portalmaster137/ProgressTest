@@ -2,6 +2,7 @@ use std::ffi::c_uint;
 use std::fs;
 use std::io::ErrorKind;
 use std::process::{Command, ExitCode, Stdio};
+use std::os::unix::fs::FileTypeExt;
 
 use inquire::Text;
 
@@ -42,13 +43,49 @@ fn bootstrap() -> Result<(), String> {
         Err(error) => return Err(format!("could not verify UEFI boot: {EFI_PLATFORM_SIZE}: {error}")),
     }
 
-    let dest = Text::new("Please enter a block device to install to").prompt();
-    match dest {
-        Ok(dest) => println!("Using {}", dest),
-        Err(_) => println!("Error occured:48"),
-    }
    
-    run("/usr/bin/pacman", &["-Syu", "base-devel"])
+    let dest = match Text::new("Please enter a block device to install to").prompt() {
+        Ok(dest) => dest,
+        Err(error) => return Err(format!("could not read installation destination: {error}")),
+    };
+
+    let disk = dest.trim();
+    let metadata = fs::metadata(disk)
+        .map_err(|error| format!("could not inspect {disk}: {error}"))?;
+
+    if !metadata.file_type().is_block_device() {
+        return Err(format!("{disk} is not a block device"));
+    }
+
+    let parted = "/usr/bin/parted";
+
+    //Dist Partitioning
+    run(parted, &["--script", "--", disk, "mklabel", "gpt"])?;
+    run(
+    parted,
+    &["--script", "--", disk,
+      "mkpart", "ESP", "fat32", "1MiB", "201MiB"],
+    )?;
+    run(parted, &["--script", "--", disk, "set", "1", "esp", "on"])?;
+    run(
+        parted,
+        &["--script", "--", disk,
+        "mkpart", "BOOT", "ext2", "201MiB", "713MiB"],
+    )?;
+    run(
+        parted,
+        &["--script", "--", disk,
+        "mkpart", "SWAP", "linux-swap", "713MiB", "4809MiB"],
+    )?;
+    run(
+        parted,
+        &["--script", "--", disk,
+        "mkpart", "root", "ext4", "4809MiB", "100%"],
+    )?;
+
+    println!("Using {disk}");
+
+    Ok(())
 }
 
 fn main() -> ExitCode {
