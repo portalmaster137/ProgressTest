@@ -15,7 +15,7 @@ fn run(program: &str, args: &[&str]) -> Result<(), String> {
         .stderr(Stdio::inherit())
         .status()
         .map_err(|error| format!("could not start {program}: {error}"))?;
-
+    println!("{}, {}", program, args.concat());
     if status.success() {
         Ok(())
     } else {
