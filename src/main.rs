@@ -3,6 +3,8 @@ use std::fs;
 use std::io::ErrorKind;
 use std::process::{Command, ExitCode, Stdio};
 
+use inquire::Text;
+
 unsafe extern "C" {
     fn geteuid() -> c_uint;
 }
@@ -15,7 +17,6 @@ fn run(program: &str, args: &[&str]) -> Result<(), String> {
         .stderr(Stdio::inherit())
         .status()
         .map_err(|error| format!("could not start {program}: {error}"))?;
-    println!("{}, {}", program, args.concat());
     if status.success() {
         Ok(())
     } else {
@@ -41,10 +42,12 @@ fn bootstrap() -> Result<(), String> {
         Err(error) => return Err(format!("could not verify UEFI boot: {EFI_PLATFORM_SIZE}: {error}")),
     }
 
-    run(
-        "/usr/bin/mount",
-        &["-o ", "remount,size=2G ", "/run/archiso/cowspace"],
-    )?;
+    let dest = Text::new("Please enter a block device to install to").prompt();
+    match dest {
+        Ok(dest) => println!("Using {}", dest),
+        Err(_) => println!("Error occured:48"),
+    }
+   
     run("/usr/bin/pacman", &["-Syu", "base-devel"])
 }
 
