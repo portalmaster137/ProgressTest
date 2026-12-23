@@ -43,7 +43,7 @@ fn bootstrap() -> Result<(), String> {
 
     run(
         "/usr/bin/mount",
-        &["-o", "remount,size=2G", "/run/archiso/cowspace"],
+        &["-o ", "remount,size=2G ", "/run/archiso/cowspace"],
     )?;
     run("/usr/bin/pacman", &["-Syu", "base-devel"])
 }
